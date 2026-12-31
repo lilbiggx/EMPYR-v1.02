@@ -1,0 +1,256 @@
+rules_version = '2';
+// GANGSTER EMPIRE Hardened Firestore Security Rules
+// Follows the Eight Pillars: default-deny catch-all first, standalone validation blueprints,
+// path ID hardening, PII isolation (users vs profiles), action-based updates, terminal state locking,
+// verified-user write gates, and rule-enforced list queries.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 1 / Global Safety Net: default-deny catch-all FIRST
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // ---- Pillar 2: Validation Blueprints ----
+    function isValidUserSave(data, userId) {
+      return data.keys().hasAll(['uid', 'gameSave'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.gameSave is string && data.gameSave.size() >= 2 && data.gameSave.size() <= 750000
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 60))
+        && (!('name' in data) || (data.name is string && data.name.size() <= 60))
+        && (!('district' in data) || (data.district is string && data.district.size() <= 40))
+        && (!('level' in data) || (data.level is number && data.level >= 1 && data.level <= 1000))
+        && (!('power' in data) || (data.power is number && data.power >= 0 && data.power <= 10000000))
+        && (!('defence' in data) || (data.defence is number && data.defence >= 0 && data.defence <= 10000000))
+        && (!('dirty' in data) || (data.dirty is string && data.dirty.size() <= 40))
+        && (!('clean' in data) || (data.clean is string && data.clean.size() <= 40))
+        && (!('nw_score' in data) || (data.nw_score is number && data.nw_score >= 0))
+        && (!('season_points' in data) || (data.season_points is number && data.season_points >= 0))
+        && (!('lastActive' in data) || (data.lastActive is number && data.lastActive >= 0))
+        && (!('shieldUntil' in data) || (data.shieldUntil is number && data.shieldUntil >= 0 && data.shieldUntil <= request.time.toMillis() + 14700000))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64))
+        && (!('guest' in data) || data.guest is bool)
+        && (!('pendingRentEarnings' in data) || (data.pendingRentEarnings is number && data.pendingRentEarnings >= 0));
+    }
+
+    function isValidUserSaveCreate(data, userId) {
+      return isValidUserSave(data, userId)
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'name', 'district', 'level',
+          'power', 'defence', 'dirty', 'clean', 'nw_score', 'season_points',
+          'lastActive', 'shieldUntil', 'gameSave', 'updatedAt', 'guest',
+          'pendingRentEarnings'
+        ])
+        && (!('pendingRentEarnings' in data) || data.pendingRentEarnings == 0);
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'isPublic', 'displayName', 'level', 'power', 'defence', 'lastActive'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.isPublic == true
+        && !('email' in data)
+        && !('phone' in data)
+        && (!('name' in data) || (data.name is string && data.name.size() <= 60))
+        && data.displayName is string && data.displayName.size() <= 60
+        && (!('district' in data) || (data.district is string && data.district.size() <= 40))
+        && data.level is number && data.level >= 1 && data.level <= 1000
+        && data.power is number && data.power >= 0 && data.power <= 10000000
+        && data.defence is number && data.defence >= 0 && data.defence <= 10000000
+        && (!('vaultCap' in data) || (data.vaultCap is number && data.vaultCap >= 0))
+        && (!('dirty' in data) || (data.dirty is string && data.dirty.size() <= 40))
+        && (!('nw_score' in data) || (data.nw_score is number && data.nw_score >= 0))
+        && (!('season_points' in data) || (data.season_points is number && data.season_points >= 0))
+        && (!('prestige_count' in data) || (data.prestige_count is number && data.prestige_count >= 0))
+        && (!('shieldUntil' in data) || (data.shieldUntil is number && data.shieldUntil >= 0 && data.shieldUntil <= request.time.toMillis() + 14700000))
+        && data.lastActive is number && data.lastActive >= 0;
+    }
+
+    function isValidProfileCreate(data, userId) {
+      return isValidProfile(data, userId)
+        && data.keys().hasOnly([
+          'uid', 'isPublic', 'name', 'displayName', 'district', 'level', 'power',
+          'defence', 'vaultCap', 'dirty', 'nw_score', 'season_points',
+          'prestige_count', 'shieldUntil', 'lastActive'
+        ]);
+    }
+
+    // ---- Pillar 6: PII-Isolated Private Player Saves (/users, /dev_users) ----
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId) && isValidId(userId)
+        && isValidUserSaveCreate(incoming(), userId);
+      allow update: if isVerifiedOwner(userId) && isValidId(userId)
+        && isValidUserSave(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'name', 'district', 'level', 'power',
+          'defence', 'dirty', 'clean', 'nw_score', 'season_points',
+          'lastActive', 'shieldUntil', 'gameSave', 'updatedAt', 'guest'
+        ]);
+      allow delete: if false;
+    }
+
+    match /dev_users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId) && isValidId(userId)
+        && isValidUserSaveCreate(incoming(), userId);
+      allow update: if isVerifiedOwner(userId) && isValidId(userId)
+        && isValidUserSave(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'name', 'district', 'level', 'power',
+          'defence', 'dirty', 'clean', 'nw_score', 'season_points',
+          'lastActive', 'shieldUntil', 'gameSave', 'updatedAt', 'guest'
+        ]);
+      allow delete: if false;
+    }
+
+    // ---- Public Leaderboard & PvP Radar Profiles (No PII) ----
+    match /profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && existing().isPublic == true;
+      allow list: if isSignedIn() && existing().isPublic == true;
+      allow create: if isVerifiedOwner(userId) && isValidId(userId)
+        && isValidProfileCreate(incoming(), userId);
+      allow update: if isVerifiedOwner(userId) && isValidId(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'isPublic', 'name', 'displayName', 'district', 'level', 'power', 'defence',
+          'vaultCap', 'dirty', 'nw_score', 'season_points', 'prestige_count',
+          'shieldUntil', 'lastActive'
+        ]);
+      allow delete: if false;
+    }
+
+    match /dev_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && existing().isPublic == true;
+      allow list: if isSignedIn() && existing().isPublic == true;
+      allow create: if isVerifiedOwner(userId) && isValidId(userId)
+        && isValidProfileCreate(incoming(), userId);
+      allow update: if isVerifiedOwner(userId) && isValidId(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'isPublic', 'name', 'displayName', 'district', 'level', 'power', 'defence',
+          'vaultCap', 'dirty', 'nw_score', 'season_points', 'prestige_count',
+          'shieldUntil', 'lastActive'
+        ]);
+      allow delete: if false;
+    }
+
+    // ---- Mercenary Market (/crew_market, /dev_crew_market) — server-only via /api/market/* ----
+    match /crew_market/{listingId} {
+      allow read, write: if false;
+    }
+
+    match /dev_crew_market/{listingId} {
+      allow read, write: if false;
+    }
+
+    // ---- Underworld Global Chat (/chats, /dev_chats) — server-only via /api/chats ----
+    match /chats/{chatId} {
+      allow read, write: if false;
+    }
+
+    match /dev_chats/{chatId} {
+      allow read, write: if false;
+    }
+
+    // ---- PvP Raid Logs (Participant-scoped reads, server-only writes) ----
+    match /raids/{raidId} {
+      allow get: if isSignedIn() && isValidId(raidId)
+        && (existing().attackerId == request.auth.uid || existing().defenderId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (existing().attackerId == request.auth.uid || existing().defenderId == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /dev_raids/{raidId} {
+      allow get: if isSignedIn() && isValidId(raidId)
+        && (existing().attackerId == request.auth.uid || existing().defenderId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (existing().attackerId == request.auth.uid || existing().defenderId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ---- Server-Only Internal Collections ----
+    match /syndicates/{syndicateId} {
+      allow read, write: if false;
+    }
+    match /dev_syndicates/{syndicateId} {
+      allow read, write: if false;
+    }
+    match /player_trades/{offerId} {
+      allow read, write: if false;
+    }
+    match /dev_player_trades/{offerId} {
+      allow read, write: if false;
+    }
+    match /server_state/{userId} {
+      allow read, write: if false;
+    }
+    match /dev_server_state/{userId} {
+      allow read, write: if false;
+    }
+    match /dev_testers/{name} {
+      allow read, write: if false;
+    }
+    match /dev_phone_testers/{id} {
+      allow read, write: if false;
+    }
+    match /v3_pvp_snapshots/{userId} {
+      allow read, write: if false;
+    }
+    match /dev_v3_pvp_snapshots/{userId} {
+      allow read, write: if false;
+    }
+    match /v3_daily_runs/{utcDate} {
+      allow read, write: if false;
+    }
+    match /dev_v3_daily_runs/{utcDate} {
+      allow read, write: if false;
+    }
+    match /v3_coop_boss/{weekKey} {
+      allow read, write: if false;
+    }
+    match /dev_v3_coop_boss/{weekKey} {
+      allow read, write: if false;
+    }
+  }
+}

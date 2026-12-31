@@ -1,0 +1,220 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user save document with Google/email auth metadata, stats, and serialized boss save",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 60 },
+        "name": { "type": "string", "maxLength": 60 },
+        "district": { "type": "string", "maxLength": 40 },
+        "level": { "type": "number" },
+        "power": { "type": "number" },
+        "defence": { "type": "number" },
+        "dirty": { "type": "string", "maxLength": 40 },
+        "clean": { "type": "string", "maxLength": 40 },
+        "nw_score": { "type": "number" },
+        "season_points": { "type": "number" },
+        "lastActive": { "type": "number" },
+        "shieldUntil": { "type": "number" },
+        "pendingRentEarnings": { "type": "number" },
+        "lastRentNotice": { "type": "string", "maxLength": 200 },
+        "gameSave": { "type": "string", "minLength": 2, "maxLength": 750000 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "guest": { "type": "boolean" }
+      },
+      "required": ["uid", "gameSave"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public syndicate stats exposed on leaderboards and PvP radar (strictly no PII)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "name": { "type": "string", "maxLength": 60 },
+        "displayName": { "type": "string", "maxLength": 60 },
+        "district": { "type": "string", "maxLength": 40 },
+        "level": { "type": "number" },
+        "power": { "type": "number" },
+        "defence": { "type": "number" },
+        "vaultCap": { "type": "number" },
+        "dirty": { "type": "string", "maxLength": 40 },
+        "nw_score": { "type": "number" },
+        "season_points": { "type": "number" },
+        "prestige_count": { "type": "number" },
+        "shieldUntil": { "type": "number" },
+        "lastActive": { "type": "number" }
+      },
+      "required": ["uid", "isPublic", "displayName", "level", "power", "defence", "lastActive"]
+    },
+    "CrewListing": {
+      "title": "CrewListing",
+      "description": "Crew member rented out on the mercenary market by a player",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "crew": { "type": "object" },
+        "price": { "type": "number" },
+        "hours": { "type": "number" },
+        "status": { "type": "string", "enum": ["available", "rented", "cancelled"] },
+        "rentedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rentedByName": { "type": "string", "maxLength": 40 },
+        "rentedAt": { "type": "number" },
+        "expiresAt": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "ownerName", "crew", "price", "hours", "status", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Live underworld chat message or crew rental request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "senderDistrict": { "type": "string", "maxLength": 40 },
+        "senderLevel": { "type": "number" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "type": { "type": "string", "enum": ["chat", "crew_request"] },
+        "roleRequested": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "senderId", "senderName", "text", "type", "createdAt"]
+    },
+    "PvpRaid": {
+      "title": "PvpRaid",
+      "description": "PvP offline raid record against an offline player",
+      "type": "object",
+      "properties": {
+        "attackerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attackerName": { "type": "string", "maxLength": 60 },
+        "defenderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "defenderName": { "type": "string", "maxLength": 60 },
+        "won": { "type": "boolean" },
+        "loot": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["attackerId", "defenderId", "won"]
+    },
+    "Syndicate": {
+      "title": "Syndicate",
+      "description": "Server-authoritative player syndicate clan record managed via /api/syndicates/*",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "tag": { "type": "string", "minLength": 2, "maxLength": 5 },
+        "bossId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "treasury": { "type": "number" },
+        "level": { "type": "number" },
+        "warPoints": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "name", "tag", "bossId", "createdAt"]
+    },
+    "PlayerTrade": {
+      "title": "PlayerTrade",
+      "description": "Server-authoritative P2P exchange offer managed via /api/trade/*",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "qty": { "type": "number" },
+        "price": { "type": "number" },
+        "currency": { "type": "string", "enum": ["dirty", "clean"] },
+        "status": { "type": "string", "enum": ["open", "filled", "cancelled"] },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "sellerId", "itemId", "qty", "price", "currency", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "#/entities/UserProfile",
+      "description": "Private user save document with player gameSave and protected server payout/raid fields"
+    },
+    "/dev_users/{userId}": {
+      "schema": "#/entities/UserProfile",
+      "description": "Tester build private save document isolated from public saves"
+    },
+    "/profiles/{userId}": {
+      "schema": "#/entities/PublicProfile",
+      "description": "Public leaderboard & PvP radar profile strictly without PII"
+    },
+    "/dev_profiles/{userId}": {
+      "schema": "#/entities/PublicProfile",
+      "description": "Tester build public leaderboard & PvP radar profile strictly without PII"
+    },
+    "/crew_market/{listingId}": {
+      "schema": "#/entities/CrewListing",
+      "description": "Server-only production mercenary market listings placed by players"
+    },
+    "/dev_crew_market/{listingId}": {
+      "schema": "#/entities/CrewListing",
+      "description": "Server-only tester build mercenary market listings isolated from production"
+    },
+    "/chats/{chatId}": {
+      "schema": "#/entities/ChatMessage",
+      "description": "Server-only production underworld global chat and crew rental request posts"
+    },
+    "/dev_chats/{chatId}": {
+      "schema": "#/entities/ChatMessage",
+      "description": "Server-only tester build global chat isolated from production"
+    },
+    "/raids/{raidId}": {
+      "schema": "#/entities/PvpRaid",
+      "description": "PvP offline raids executed against other players"
+    },
+    "/dev_raids/{raidId}": {
+      "schema": "#/entities/PvpRaid",
+      "description": "Tester build PvP offline raids"
+    },
+    "/syndicates/{syndicateId}": {
+      "schema": "#/entities/Syndicate",
+      "description": "Server-only production syndicate clan records"
+    },
+    "/dev_syndicates/{syndicateId}": {
+      "schema": "#/entities/Syndicate",
+      "description": "Server-only tester build syndicate clan records"
+    },
+    "/player_trades/{offerId}": {
+      "schema": "#/entities/PlayerTrade",
+      "description": "Server-only production P2P exchange offers"
+    },
+    "/dev_player_trades/{offerId}": {
+      "schema": "#/entities/PlayerTrade",
+      "description": "Server-only tester build P2P exchange offers"
+    },
+    "/v3_pvp_snapshots/{userId}": {
+      "schema": "#/entities/PublicProfile",
+      "description": "Server-only async PvP compound snapshots managed via /api/pvp/snapshot"
+    },
+    "/dev_v3_pvp_snapshots/{userId}": {
+      "schema": "#/entities/PublicProfile",
+      "description": "Server-only tester async PvP compound snapshots"
+    },
+    "/v3_daily_runs/{utcDate}": {
+      "schema": "#/entities/PublicProfile",
+      "description": "Server-only daily seeded heist run leaderboards managed via /api/daily-run/*"
+    },
+    "/dev_v3_daily_runs/{utcDate}": {
+      "schema": "#/entities/PublicProfile",
+      "description": "Server-only tester daily seeded heist run leaderboards"
+    },
+    "/v3_coop_boss/{weekKey}": {
+      "schema": "#/entities/Syndicate",
+      "description": "Server-only weekly co-op convoy boss raid state managed via /api/syndicate/coop-progress"
+    },
+    "/dev_v3_coop_boss/{weekKey}": {
+      "schema": "#/entities/Syndicate",
+      "description": "Server-only tester weekly co-op convoy boss raid state"
+    }
+  }
+}

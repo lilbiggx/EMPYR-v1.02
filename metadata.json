@@ -1,0 +1,8 @@
+{
+  "name": "GANGSTER-EMPIRE-Alpha-1-v3",
+  "description": "Cross-platform browser idle crime strategy game set in Obuasi with hustles, gold mining, money laundering, crew heists, rivals, and 3D boss customization.",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
